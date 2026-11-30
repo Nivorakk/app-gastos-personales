@@ -588,17 +588,82 @@
           transition: none;
         }
       }
+      /* Botón de compartir y vista compartida (solo lectura) */
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .sharebtn {
+        background: #fff;
+        color: #0b1f4b;
+        border: 0;
+        border-radius: 10px;
+        min-height: 44px;
+        padding: 0 16px;
+        font: 700 15px "Red Hat Text", system-ui;
+        cursor: pointer;
+      }
+      .sharebtn:hover {
+        background: #e8ecf6;
+      }
+      .viewbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        align-items: center;
+        justify-content: space-between;
+        background: #ffffff1a;
+        border: 1px solid #ffffff33;
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 20px;
+        font-size: 15px;
+      }
+      .viewbar a {
+        color: #fff;
+        font-weight: 700;
+      }
+      body.view .edit,
+      body.view .x,
+      body.view .seg button[aria-pressed="false"] {
+        display: none !important;
+      }
+      body.view input:disabled,
+      body.view select:disabled,
+      body.view .seg button:disabled {
+        opacity: 1;
+        color: var(--ink);
+        -webkit-text-fill-color: var(--ink);
+        cursor: default;
+      }
+      body.view .seg button:disabled {
+        color: #fff;
+        -webkit-text-fill-color: #fff;
+      }
+      body.view .person input:disabled {
+        background: transparent;
+        border-color: transparent;
+      }
     </style>
   </head>
   <body>
     <header class="band hero">
       <div class="wrap">
+        <div class="viewbar" id="viewBar" hidden>
+          <span>👀 Estás viendo unas cuentas compartidas. Solo lectura.</span>
+          <a id="viewMine" href="./">Abrir mi app</a>
+        </div>
         <div class="top">
           <h1>Cuentas del mes</h1>
-          <div class="nav">
-            <button id="prev" aria-label="Mes anterior">‹</button>
-            <div class="month" id="monthLbl"></div>
-            <button id="next" aria-label="Mes siguiente">›</button>
+          <div class="tools">
+            <div class="nav">
+              <button id="prev" aria-label="Mes anterior">‹</button>
+              <div class="month" id="monthLbl"></div>
+              <button id="next" aria-label="Mes siguiente">›</button>
+            </div>
+            <button class="sharebtn edit" id="shareBtn">Compartir</button>
           </div>
         </div>
         <div class="figs">
@@ -639,13 +704,13 @@
           <section class="panel">
             <h2>Participantes e ingresos</h2>
             <div id="people"></div>
-            <button class="btn" id="addP">+ Añadir participante</button>
+            <button class="btn edit" id="addP">+ Añadir participante</button>
             <div class="share" id="share"></div>
             <div class="legend" id="shareLg"></div>
             <div class="tot">
               <span>Total del mes</span><span class="num" id="totIn"></span>
             </div>
-            <p class="note">
+            <p class="note edit">
               Escribe el nombre directamente sobre él para cambiarlo. Los
               ingresos se guardan por mes.
             </p>
@@ -682,7 +747,7 @@
         <div class="col">
           <section class="panel">
             <h2>Gastos reales</h2>
-            <form class="form" id="expForm" autocomplete="off">
+            <form class="form edit" id="expForm" autocomplete="off">
               <input
                 class="c2"
                 id="eConcept"
@@ -745,7 +810,7 @@
             gastar).
           </p>
         </div>
-        <div class="foot" style="margin-top: 20px">
+        <div class="foot edit" style="margin-top: 20px">
           <button class="btn" id="copyFixed">
             Copiar gastos fijos del mes anterior
           </button>
@@ -756,7 +821,7 @@
             ><button class="btn" id="reset">Empezar de cero</button></span
           >
         </div>
-        <p class="note" id="sampleNote">
+        <p class="note edit" id="sampleNote">
           Los datos que ves son de ejemplo. Pulsa «Empezar de cero» para
           borrarlos y meter los vuestros. Todo se guarda en este navegador.
         </p>
@@ -898,7 +963,11 @@
         } catch (e) {}
         if (!S || !S.participants) S = sample();
         S.cur = S.cur || mkey(new Date());
+        // VIEW = true cuando se abre un enlace compartido: se muestran esos datos en
+        // solo lectura y nunca se tocan los datos guardados en este navegador.
+        let VIEW = false;
         const save = () => {
+          if (VIEW) return;
           try {
             localStorage.setItem(KEY, JSON.stringify(S));
           } catch (e) {}
@@ -907,6 +976,12 @@
         // Devuelve los datos del mes k. Si no existe, lo crea copiando ingresos, ahorro
         // y gastos fijos del último mes anterior con datos.
         function month(k = S.cur) {
+          if (VIEW && !S.months[k])
+            return {
+              incomes: {},
+              saving: { mode: "eur", value: 0 },
+              expenses: [],
+            };
           if (!S.months[k]) {
             const prev = Object.keys(S.months)
               .filter((x) => x < k)
@@ -1143,6 +1218,10 @@
           renderPeople();
           renderList();
           renderSummary();
+          if (VIEW)
+            document
+              .querySelectorAll("main input, main select:not(#fCat), main .seg button")
+              .forEach((el) => (el.disabled = true));
         }
 
         let undoFn = null,
@@ -1165,14 +1244,18 @@
           all();
         };
 
-        $("prev").onclick = () => {
-          S.cur = shift(S.cur, -1);
+        // En la vista compartida solo se navega entre los meses que vienen en el enlace.
+        function go(dir) {
+          if (VIEW) {
+            const ks = Object.keys(S.months).sort(),
+              t = ks[ks.indexOf(S.cur) + dir];
+            if (!t) return;
+            S.cur = t;
+          } else S.cur = shift(S.cur, dir);
           all();
-        };
-        $("next").onclick = () => {
-          S.cur = shift(S.cur, 1);
-          all();
-        };
+        }
+        $("prev").onclick = () => go(-1);
+        $("next").onclick = () => go(1);
         $("people").addEventListener("input", (e) => {
           const t = e.target;
           if (t.dataset.name) {
@@ -1464,7 +1547,101 @@
           };
         }
         resetUI();
-        all();
+
+        // ---- Compartir ----
+        // Los datos viajan comprimidos dentro del enlace, tras el «#», que el
+        // navegador nunca envía al servidor.
+        const b64u = (bytes) => {
+          let bin = "";
+          bytes.forEach((b) => (bin += String.fromCharCode(b)));
+          return btoa(bin)
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=+$/, "");
+        };
+        const unb64u = (s) =>
+          Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
+            c.charCodeAt(0),
+          );
+        async function pack(obj) {
+          const raw = new TextEncoder().encode(JSON.stringify(obj));
+          if (!window.CompressionStream) return "j" + b64u(raw);
+          const z = new Blob([raw])
+            .stream()
+            .pipeThrough(new CompressionStream("deflate-raw"));
+          return "z" + b64u(new Uint8Array(await new Response(z).arrayBuffer()));
+        }
+        async function unpack(str) {
+          const bytes = unb64u(str.slice(1));
+          if (str[0] === "j") return JSON.parse(new TextDecoder().decode(bytes));
+          const z = new Blob([bytes])
+            .stream()
+            .pipeThrough(new DecompressionStream("deflate-raw"));
+          return JSON.parse(await new Response(z).text());
+        }
+        // Comparte el mes que se está viendo y hasta 5 meses anteriores (los del historial).
+        $("shareBtn").onclick = async () => {
+          const ks = Object.keys(S.months)
+            .filter((k) => k <= S.cur)
+            .sort()
+            .slice(-6);
+          const data = {
+            cur: S.cur,
+            participants: S.participants,
+            months: Object.fromEntries(ks.map((k) => [k, S.months[k]])),
+          };
+          const url =
+            location.origin + location.pathname + "#v=" + (await pack(data));
+          const c = calc();
+          const text =
+            `Cuentas de ${mname(S.cur).toLowerCase()}\n` +
+            `Ingresos: ${fmt(c.income)}\n` +
+            `Ahorro: ${fmt(c.saving)}\n` +
+            `Gastado: ${fmt(c.spent)}\n` +
+            (c.left < 0
+              ? `Nos hemos pasado: ${fmt(-c.left)}`
+              : `Queda para gastar: ${fmt(c.left)}`) +
+            `\n\nMíralo aquí:`;
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: "Cuentas del mes", text, url });
+              return;
+            } catch (e) {
+              if (e.name === "AbortError") return;
+            }
+          }
+          try {
+            await navigator.clipboard.writeText(text + "\n" + url);
+            toast("Enlace copiado: pégalo en WhatsApp", null);
+          } catch (e) {
+            prompt("Copia este enlace y pégalo en WhatsApp:", url);
+          }
+        };
+
+        // Arranque: si el enlace trae datos compartidos, se muestran en solo lectura.
+        const shared = location.hash.match(/^#v=([jz][\w-]+)$/);
+        if (shared) {
+          unpack(shared[1])
+            .then((d) => {
+              const c = cleanBackup(d);
+              if (!c) throw new Error("enlace no válido");
+              const ks = Object.keys(c.months).sort();
+              if (!ks.length) throw new Error("enlace vacío");
+              VIEW = true;
+              S = c;
+              if (!S.months[S.cur]) S.cur = ks[ks.length - 1];
+              document.body.classList.add("view");
+              $("viewBar").hidden = false;
+              $("viewMine").href = location.pathname;
+              all();
+            })
+            .catch(() => {
+              all();
+              toast("Ese enlace compartido no es válido", null);
+            });
+        } else all();
+        // Si se abre otro enlace compartido en la misma pestaña, se recarga la vista.
+        addEventListener("hashchange", () => location.reload());
       }
     </script>
   </body>

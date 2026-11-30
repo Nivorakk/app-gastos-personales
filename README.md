@@ -12,6 +12,7 @@ App de un solo archivo HTML para llevar los ingresos, el ahorro y los gastos com
 - **Gastos fijos**: los gastos marcados como fijos se copian solos al mes siguiente.
 - **Reparto proporcional**: calcula quién debe a quién según lo que aporta cada uno de ingresos.
 - **Historial de 6 meses**: ingresos, gastos y ahorro real de los últimos meses.
+- **Compartir por WhatsApp**: el botón «Compartir» envía un resumen y un enlace. Quien lo abre ve tus cuentas en modo solo lectura, sin tocar sus propios datos. Los datos viajan dentro del enlace, no en ningún servidor.
 - **Exportar e importar JSON**: guarda una copia de seguridad y recupérala en otro navegador.
 - **Modo oscuro**: sigue el tema del sistema.
 
