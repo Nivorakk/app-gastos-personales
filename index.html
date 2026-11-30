@@ -171,6 +171,9 @@
         white-space: nowrap;
         overflow: hidden;
       }
+      .flow span {
+        flex: none;
+      }
       .seg-save {
         background: #3fc48a;
         color: #04261a;
@@ -977,9 +980,10 @@
           $("flow").innerHTML = segs
             .map(
               ([cl, v, l]) =>
-                `<div class="${cl}" style="width:${pc(v)}%" title="${l}: ${fmt(v)}">${pc(v) > 12 ? l : ""}</div>`,
+                `<div class="${cl}" style="width:${pc(v)}%" title="${l}: ${fmt(v)}" data-l="${l}"></div>`,
             )
             .join("");
+          fitFlow();
           $("flow").setAttribute(
             "aria-label",
             segs.map((s) => s[2] + " " + fmt(s[1])).join(", "),
@@ -1052,6 +1056,20 @@
           save();
           $("sampleNote").hidden = !S.sample;
         }
+        // Muestra el nombre de cada tramo de la barra solo si cabe entero en su ancho real
+        // (en móvil un 15 % de ahorro es demasiado estrecho para «Ahorro»).
+        function fitFlow() {
+          for (const d of $("flow").children) {
+            const s = document.createElement("span");
+            s.textContent = d.dataset.l;
+            d.replaceChildren(s);
+            // 10 px de margen izquierdo del tramo + 6 px de aire a la derecha
+            if (s.offsetWidth + 16 > d.clientWidth) d.replaceChildren();
+          }
+        }
+        addEventListener("resize", fitFlow);
+        // Al cargar la fuente web cambia el ancho del texto: se vuelve a medir.
+        if (document.fonts) document.fonts.ready.then(fitFlow);
         function renderCats(c) {
           const by = {};
           c.M.expenses.forEach(
